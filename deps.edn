@@ -3,8 +3,8 @@
 {:paths ["source-code"]
 
  :deps
- {metosin/malli    {:mvn/version "0.20.3"}
-  metosin/jsonista {:mvn/version "1.0.2"}}
+ {metosin/malli    {:mvn/version "0.20.4"}
+  metosin/jsonista {:mvn/version "1.1.1"}}
 
  :aliases
  {;; the JVM tests:  clojure -X:test
@@ -16,5 +16,5 @@
          :exec-args   {:dirs ["test-code"]}}
   ;; the browser tests, through shadow-cljs:  npm install && npx shadow-cljs compile test
   :cljs {:extra-paths ["test-code"]
-         :extra-deps  {thheller/shadow-cljs    {:mvn/version "3.5.7"}
+         :extra-deps  {thheller/shadow-cljs    {:mvn/version "3.7.1"}
                        org.clojure/test.check {:mvn/version "1.1.3"}}}}}
