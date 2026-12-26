@@ -175,12 +175,24 @@
                (mu/update-properties assoc :dispatch (dispatch-on-keyword-of (:dispatch (m/properties s)))))))
           options))
 
+(defn- may-have-registry?
+  "Whether a schema's form may keep schemas in a registry of its own: some
+   map in it has a :registry."
+  [form]
+  (cond (map? form)  (or (contains? form :registry) (some may-have-registry? (vals form)))
+        (coll? form) (some may-have-registry? form)
+        :else        false))
+
 (defn- make-ready
   "A shape ready to use: every map closed when close?, those in a local
-   registry too, and every :multi on a keyword reading its text. Made again
-   from its form, so a :ref finds its registry's ready schema."
+   registry too, and every :multi on a keyword reading its text. One with a
+   registry of its own is made again from its form, so a :ref finds its
+   registry's ready schema."
   [schema close? options]
-  (m/schema (m/form (make-ready-walked schema close? options)) options))
+  (let [ready (make-ready-walked schema close? options)]
+    (if (may-have-registry? (m/form schema))
+      (m/schema (m/form ready) options)
+      ready)))
 
 ;; ---------------------------------------------------------------------------
 ;; A shape's tools, made once
@@ -188,21 +200,22 @@
 (defn- make-tools-from-shape
   "What a shape is made into: the one walk of each way, the decoder and
    encoder, the open check that says why any data doesn't fit, and the
-   checks of both ways, with every map closed."
+   checks of both ways, with every map closed. Each is a delay, made when
+   first asked for: a browser reads most shapes one way only, and making
+   all eight of every shape a page opens with took a slow phone longer than
+   reading the answers did."
   [{:keys [registry transformer] :as shaper} shape]
   (let [options {:registry registry}
         schema  (m/schema shape options)
-        open    (make-ready schema false options)
-        closed  (make-ready schema true options)]
-    {:walk-in        (walk/make-walk closed transformer :in)
-     ;; made when first used: only an answer read from its text needs it
-     #?@(:cljs [:walk-parsed-in (delay (parsed-walk/make-walk closed (select-keys shaper [:transformer :json])))])
-     :walk-out       (walk/make-walk closed transformer :out)
-     :decode         (m/decoder closed transformer)
-     :encode         (m/encoder closed transformer)
-     :explain        (m/explainer open)
-     :fits-closed?   (m/validator closed)
-     :explain-closed (m/explainer closed)}))
+        closed  (delay (make-ready schema true options))]
+    {:walk-in        (delay (walk/make-walk @closed transformer :in))
+     #?@(:cljs [:walk-parsed-in (delay (parsed-walk/make-walk @closed (select-keys shaper [:transformer :json])))])
+     :walk-out       (delay (walk/make-walk @closed transformer :out))
+     :decode         (delay (m/decoder @closed transformer))
+     :encode         (delay (m/encoder @closed transformer))
+     :explain        (delay (m/explainer (make-ready schema false options)))
+     :fits-closed?   (delay (m/validator @closed))
+     :explain-closed (delay (m/explainer @closed))}))
 
 (defn- find-tools-for-shape
   "A shape's tools, made the first time it is used and kept; past the
@@ -226,13 +239,13 @@
    malli's whole decoder and check, which say why."
   [shaper shape json-data]
   (let [{:keys [walk-in decode fits-closed? explain-closed]} (find-tools-for-shape shaper shape)
-        walked                                               (walk-in json-data)]
+        walked                                               (@walk-in json-data)]
     (if-not (walk/refused? walked)
       {:shaped-data walked}
-      (let [shaped-data (decode json-data)]
-        (if (fits-closed? shaped-data)
+      (let [shaped-data (@decode json-data)]
+        (if (@fits-closed? shaped-data)
           {:shaped-data shaped-data}
-          {:errors (humanize (explain-closed shaped-data))})))))
+          {:errors (humanize (@explain-closed shaped-data))})))))
 
 #?(:cljs
    (defn parse-json-text
@@ -275,18 +288,18 @@
    other side will read it, and checked."
   [shaper shape shaped-data]
   (let [{:keys [walk-out encode decode explain-closed fits-closed?]} (find-tools-for-shape shaper shape)
-        walked                                                       (walk-out shaped-data)]
+        walked                                                       (@walk-out shaped-data)]
     (if-not (walk/refused? walked)
       {:json-data walked}
-      (let [json-data (encode shaped-data)]
-        (if (or (fits-closed? shaped-data) (fits-closed? (decode json-data)))
+      (let [json-data (@encode shaped-data)]
+        (if (or (@fits-closed? shaped-data) (@fits-closed? (@decode json-data)))
           {:json-data json-data}
-          {:errors (humanize (explain-closed (decode json-data)))})))))
+          {:errors (humanize (@explain-closed (@decode json-data)))})))))
 
 (defn find-errors-in-data-for-shape
   "Why data doesn't fit a shape, readable, by key; nil when it fits."
   [shaper shape data]
-  (humanize ((:explain (find-tools-for-shape shaper shape)) data)))
+  (humanize (@(:explain (find-tools-for-shape shaper shape)) data)))
 
 (defn turn-data-into-json-text
   "Data as JSON text; keyword keys keep their namespace: \"post/title\"."

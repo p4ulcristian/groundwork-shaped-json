@@ -143,7 +143,7 @@
   ;; the way out sends data that fits without reading it back: generated
   ;; data of every kind must read back fitting, and write the same text again
   (doseq [shape generated-shapes
-          :let  [{:keys [encode decode fits-closed?]} (#'groundwork-shaped-json.api/find-tools-for-shape test-shaper shape)]
+          :let  [{:keys [encode decode fits-closed?]} (update-vals (#'groundwork-shaped-json.api/find-tools-for-shape test-shaper shape) deref)]
           value (mg/sample (m/schema shape {:registry (:registry test-shaper)}) {:size #?(:clj 200 :cljs 50) :seed 42})]
     (is (fits-closed? value) (pr-str shape))
     (let [json-data (encode value)
@@ -181,7 +181,7 @@
 
 (deftest the-one-walk-answers-as-malli-does
   (doseq [shape generated-shapes
-          :let  [tools (#'groundwork-shaped-json.api/find-tools-for-shape test-shaper shape)]
+          :let  [tools (update-vals (#'groundwork-shaped-json.api/find-tools-for-shape test-shaper shape) deref)]
           value (mg/sample (m/schema shape {:registry (:registry test-shaper)}) {:size #?(:clj 100 :cljs 30) :seed 7})
           data  (cons value (break value))]
     (is (= (malli-way-out tools data) (way-out shape data)) (pr-str [:out shape data]))
