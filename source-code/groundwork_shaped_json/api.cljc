@@ -27,6 +27,7 @@
    [malli.transform :as mt]
    [malli.util :as mu]
    [groundwork-shaped-json.json :as json]
+   #?(:cljs [groundwork-shaped-json.parsed-walk :as parsed-walk])
    [groundwork-shaped-json.time :as time]
    [groundwork-shaped-json.types :as types]
    [groundwork-shaped-json.walk :as walk]))
@@ -188,12 +189,14 @@
   "What a shape is made into: the one walk of each way, the decoder and
    encoder, the open check that says why any data doesn't fit, and the
    checks of both ways, with every map closed."
-  [{:keys [registry transformer]} shape]
+  [{:keys [registry transformer] :as shaper} shape]
   (let [options {:registry registry}
         schema  (m/schema shape options)
         open    (make-ready schema false options)
         closed  (make-ready schema true options)]
     {:walk-in        (walk/make-walk closed transformer :in)
+     ;; made when first used: only an answer read from its text needs it
+     #?@(:cljs [:walk-parsed-in (delay (parsed-walk/make-walk closed (select-keys shaper [:transformer :json])))])
      :walk-out       (walk/make-walk closed transformer :out)
      :decode         (m/decoder closed transformer)
      :encode         (m/encoder closed transformer)
@@ -230,6 +233,32 @@
         (if (fits-closed? shaped-data)
           {:shaped-data shaped-data}
           {:errors (humanize (explain-closed shaped-data))})))))
+
+#?(:cljs
+   (defn parse-json-text
+     "JSON text as the browser's own objects and arrays, for
+      turn-parsed-json-into-shaped-data-or-errors; what isn't JSON throws."
+     [text]
+     (json/parse-json text)))
+
+#?(:cljs
+   (defn turn-parsed-json-into-data
+     "What parse-json-text answered, or a part of it, as JSON data, as
+      turn-json-text-into-data makes it from the text."
+     [shaper parsed]
+     (json/turn-parsed-into-data (:json shaper) parsed)))
+
+#?(:cljs
+   (defn turn-parsed-json-into-shaped-data-or-errors
+     "What parse-json-text answered, or a part of it, as shaped data: the same
+      answer as turn-json-data-into-shaped-data-or-errors of its JSON data,
+      without making that data first. An app's big answers come in this way.
+      What the walk refuses goes the long way, which says why."
+     [shaper shape parsed]
+     (let [walked (@(:walk-parsed-in (find-tools-for-shape shaper shape)) parsed)]
+       (if-not (walk/refused? walked)
+         {:shaped-data walked}
+         (turn-json-data-into-shaped-data-or-errors shaper shape (turn-parsed-json-into-data shaper parsed))))))
 
 (defn turn-shaped-data-into-json-data-or-errors
   "Shaped data turned into JSON data, ids, decimals and dates as text:

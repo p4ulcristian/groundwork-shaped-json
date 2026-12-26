@@ -118,7 +118,7 @@
   "A :double in the browser: a finite number."
   (m/-simple-schema {:type :double :pred double-value? :property-pred (m/-min-max-pred nil)}))
 
-(defn- id-text?
+(defn id-text?
   "Whether x is text shaped like a UUID, 8-4-4-4-12 hex digits; checked by
    position, several times faster than a regex."
   [x]

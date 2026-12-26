@@ -11,10 +11,12 @@
    carry any keys, so past the settings' :most-keys-kept they are all
    forgotten and made again as read.
 
+   An answer whose shape is known skips the data in between: parse-json's
+   objects are walked straight into shaped data (groundwork-shaped-json.parsed-walk).
+
    The browser's JSON.parse has no limits to set: what it takes is the
-   engine's."
-  (:require
-   [goog.object :as gobj]))
+   engine's.")
+
 
 (defn- key-name [k]
   (cond
@@ -63,21 +65,51 @@
         kw)))
 
 (defn- turn-js-into-data
-  "Arrays into vectors, objects into maps with keyword keys."
+  "Arrays into vectors, objects into maps with keyword keys. A map of at
+   most eight keys is made as the array map it is, in one go."
   [keyword-by-key most-keys-kept x]
-  (case (goog/typeOf x)
-    "array"  (persistent! (reduce (fn [v item] (conj! v (turn-js-into-data keyword-by-key most-keys-kept item)))
-                                  (transient [])
-                                  x))
-    "object" (persistent! (reduce (fn [m k]
-                                    (assoc! m
-                                            (find-keyword keyword-by-key most-keys-kept k)
-                                            (turn-js-into-data keyword-by-key most-keys-kept (unchecked-get x k))))
-                                  (transient {})
-                                  (gobj/getKeys x)))
-    x))
+  (cond
+    (not (identical? "object" (js* "typeof ~{}" x))) x
+    (nil? x) nil
+
+    (js/Array.isArray x)
+    (let [n (alength x) out (make-array n)]
+      (dotimes [i n] (aset out i (turn-js-into-data keyword-by-key most-keys-kept (aget x i))))
+      (.fromArray PersistentVector out true))
+
+    :else
+    (let [ks (js/Object.keys x) n (alength ks)]
+      (if (<= n 8)
+        (let [kvs (make-array (* 2 n))]
+          (dotimes [i n]
+            (let [k (aget ks i)]
+              (aset kvs (* 2 i) (find-keyword keyword-by-key most-keys-kept k))
+              (aset kvs (inc (* 2 i)) (turn-js-into-data keyword-by-key most-keys-kept (unchecked-get x k)))))
+          (PersistentArrayMap. nil n kvs nil))
+        (loop [i 0 out (transient {})]
+          (if (< i n)
+            (let [k (aget ks i)]
+              (recur (inc i) (assoc! out
+                                     (find-keyword keyword-by-key most-keys-kept k)
+                                     (turn-js-into-data keyword-by-key most-keys-kept (unchecked-get x k)))))
+            (persistent! out)))))))
+
+(defn parse-json
+  "JSON text as the browser's own values: objects, arrays, text, numbers."
+  [s]
+  (js/JSON.parse s))
+
+(defn turn-parsed-into-data
+  "What parse-json answered, or a part of it, as data."
+  [{:keys [keyword-by-key most-keys-kept]} x]
+  (turn-js-into-data keyword-by-key most-keys-kept x))
+
+(defn find-key-text
+  "The text a keyword key travels as."
+  [k]
+  (key-name k))
 
 (defn read-json
   "JSON text as data."
-  [{:keys [keyword-by-key most-keys-kept]} s]
-  (turn-js-into-data keyword-by-key most-keys-kept (js/JSON.parse s)))
+  [json s]
+  (turn-parsed-into-data json (parse-json s)))

@@ -17,6 +17,7 @@ The first six were made while wire was a library inside groundwork, the Clojure 
 - [Moments and days have one grammar on both sides](2026-10-22-moments-and-days-have-one-grammar.md)
 - [The kept tools are forgotten past a thousand shapes](2026-10-22-the-kept-tools-are-forgotten-past-a-thousand.md)
 - [Data that fits goes out without being read back](2026-10-22-data-that-fits-goes-out-without-being-read-back.md)
-- [Each way is one walk, and malli says why](2026-10-22-each-way-is-one-walk.md)
+- [Each way is one walk, and malli says why](2026-10-22-each-way-is-one-walk.md), changed in part by [A big answer is read straight from the parsed JSON](2026-12-26-a-big-answer-is-read-straight-from-the-parsed-json.md)
 - [Every value that sets behaviour is a setting; no hidden defaults](2026-10-22-every-value-that-sets-behaviour-is-a-setting.md)
 - [A database's JSON is [:json shape]; a decimal says its digits](2026-10-23-a-databases-json-and-a-decimals-digits-are-shapes.md)
+- [A big answer is read straight from the parsed JSON](2026-12-26-a-big-answer-is-read-straight-from-the-parsed-json.md)

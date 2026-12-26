@@ -30,6 +30,15 @@ and every function takes it first.
 | `turn-shaped-data-into-json-data-or-errors` | the way out: `{:json-data …}` or `{:errors …}`, checked with every map closed: a key the shape doesn't name never leaves |
 | `find-errors-in-data-for-shape` | why data doesn't fit a shape; nil when it fits |
 
+In the browser three more, for an app's big answers, which skip Clojure's plain
+maps in between ([why](decisions/2026-12-26-a-big-answer-is-read-straight-from-the-parsed-json.md)):
+
+| function | does |
+|---|---|
+| `parse-json-text` | JSON text → the browser's own objects and arrays |
+| `turn-parsed-json-into-shaped-data-or-errors` | those, or a part of them → `{:shaped-data …}` or `{:errors …}`, the same answer as the way in above |
+| `turn-parsed-json-into-data` | those, or a part of them → JSON data |
+
 ```clojure
 (require '[groundwork-shaped-json.api :as shaped-json])
 
